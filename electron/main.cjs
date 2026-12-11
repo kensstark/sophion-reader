@@ -21,7 +21,10 @@ function createWindow() {
       // The page is just a website. It gets no Node.js and no Electron APIs.
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true, // Electron's renderer sandbox (not the same thing as --no-sandbox in Phase 2)
+      // Chromium's OS-level renderer sandbox. The snap starts Electron with --no-sandbox
+      // (see snap/snapcraft.yaml), which switches this off for every process, so inside
+      // the snap this line has no effect and snap confinement is the outer wall instead.
+      sandbox: true,
       webSecurity: true,
       spellcheck: false,
       // No preload script on purpose: the app needs nothing from the main process.
