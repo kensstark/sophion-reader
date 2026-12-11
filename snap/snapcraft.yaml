@@ -61,6 +61,26 @@ platforms:
 # Left at the default so the first build gives a baseline; try lzo in Phase 3.
 # compression: lzo
 
+# Silences specific linter warnings that are false alarms, with the reason for each.
+# (The "gpu" warning about the bundled libvulkan.so.1 is NOT silenced: it is real,
+# and removing that file is an experiment for Phase 3.)
+lint:
+  ignore:
+    # The "library" linter looks for libraries that nothing links against. These come
+    # with the libnss3 package. libnss3 loads the first five by name at runtime
+    # (dlopen), which the linter cannot see, so it wrongly calls them unused. Canonical's
+    # docs say not to remove such libraries ("high risk of causing your app to
+    # malfunction") and to list them here instead. libssl3.so is different: it is
+    # genuinely unused by Electron (Chromium has its own TLS), but it ships in the same
+    # package and is harmless, so it is ignored rather than stripped.
+    - library:
+        - usr/lib/*/libfreebl3.so
+        - usr/lib/*/libfreeblpriv3.so
+        - usr/lib/*/libnssckbi.so
+        - usr/lib/*/libnssdbm3.so
+        - usr/lib/*/libsoftokn3.so
+        - usr/lib/*/libssl3.so
+
 # The things users can run. Each app becomes a command (`snap run sophion`).
 apps:
   # The app's name. It must match Exec= in snap/gui/sophion.desktop. Because it equals
@@ -155,6 +175,13 @@ parts:
 
       # Install into the snap as <snap>/sophion/ (the path used by `command` above).
       cp -a "electron-out/sophion-linux-$ELECTRON_ARCH" "$CRAFT_PART_INSTALL/sophion"
+
+      # @electron/packager assembles the app in a temporary folder (mode 0700, owner
+      # only) and then moves it, so the top folder arrives unreadable by anyone else.
+      # A snap runs as a different user than the one that built it, and `snap pack`
+      # refuses a snap whose files are not world-readable. This fixes that:
+      # g/o get read, plus execute on folders and on files that are already executable.
+      chmod -R go+rX "$CRAFT_PART_INSTALL/sophion"
 
     # Files to leave out of the final snap ("-" means exclude). chrome-sandbox is
     # Chromium's setuid helper; it is unusable here (see --no-sandbox) and a
