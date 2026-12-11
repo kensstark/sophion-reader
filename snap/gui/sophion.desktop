@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Sophion
+Comment=Speed-read any text or PDF, one word at a time
+# Exec is the *app* name from snapcraft.yaml (case-sensitive), not a file path.
+Exec=sophion
+# Snapcraft copies everything in snap/gui/ to meta/gui/ inside the snap, so this
+# is where the icon lives once installed.
+Icon=${SNAP}/meta/gui/sophion.png
+Terminal=false
+Categories=Office;Education;
+# The window class Electron reports (measured: WM_CLASS = "sophion", "Sophion"),
+# so the dock groups the window under this launcher's icon.
+StartupWMClass=Sophion

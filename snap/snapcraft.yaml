@@ -1,0 +1,164 @@
+# Sophion as a strictly confined snap (Route A: written by hand).
+# Keys were checked against the Snapcraft docs (project file reference, GNOME
+# extension reference, "Craft an Electron app") and the snapd source for the
+# browser-support interface. The build itself has NOT been run yet: see
+# LEARNING_LOG.md for what is verified and what is still a prediction.
+
+# The snap's name: what `snap install` and `snap run` use. Must be unique in the store.
+name: sophion
+
+# Human-friendly name shown in the Snap Store and software centres.
+title: Sophion
+
+# The base snap: a minimal Ubuntu runtime (here 24.04 "core24") mounted as the
+# root filesystem under the app. Everything the app needs that is not in the base
+# must come from the extension, a content snap, or stage-packages below.
+base: core24
+
+# The snap's version. Keep in step with "version" in package.json by hand.
+version: '0.1.0'
+
+# One line (max 78 characters) shown in search results.
+summary: Speed-read any text or PDF, one word at a time
+
+# Longer text for the store page.
+description: |
+  Sophion is an RSVP (rapid serial visual presentation) reader.
+  Paste text or open a PDF and read it one word at a time at the pace you set.
+  It works fully offline and asks for no network access.
+
+# SPDX identifier of the licence. Matches "license" in package.json and ./LICENSE.
+license: MIT
+
+# Where the source lives and where to report problems (shown on the store page).
+source-code: https://github.com/kensstark/sophion-reader
+issues: https://github.com/kensstark/sophion-reader/issues
+
+# Icon for the store and other graphical front ends (40x40 to 512x512, under
+# 256 KB). Separate from the icon in the .desktop file, which is what the app
+# grid shows. This one is a PLACEHOLDER (see scripts/make-placeholder-icon.py).
+icon: snap/gui/sophion.png
+
+# "devel" lets us build and install locally but blocks release to the stable and
+# candidate channels. Switch to "stable" only when it is ready for other people.
+grade: devel
+
+# "strict" = the app runs inside AppArmor, seccomp and mount-namespace
+# confinement and can only do what its plugs (below) allow.
+confinement: strict
+
+# Which CPU architectures to build for. For core24 this key replaces the older
+# "architectures". The name is a valid Debian arch, so build-on/build-for default
+# to the same value: an amd64 snap is built on amd64, an arm64 one on arm64.
+platforms:
+  # Most Ubuntu desktops and laptops.
+  amd64:
+  # Apple Silicon VMs, Raspberry Pi, ARM servers.
+  arm64:
+
+# Optional: "lzo" makes a slightly bigger snap that decompresses faster, which can
+# shorten the first launch of a big desktop app. The default is xz (smaller).
+# Left at the default so the first build gives a baseline; try lzo in Phase 3.
+# compression: lzo
+
+# The things users can run. Each app becomes a command (`snap run sophion`).
+apps:
+  # The app's name. It must match Exec= in snap/gui/sophion.desktop. Because it equals
+  # the snap name, the command is just `sophion`.
+  sophion:
+    # What to run, relative to the root of the snap. This is the Electron binary
+    # that scripts/package.mjs produced, copied into <snap>/sophion/ by the part below.
+    # --no-sandbox turns off Chromium's own process sandbox. A snap cannot use it:
+    # it needs a setuid-root helper plus privileges (sys_admin, chroot, user
+    # namespaces) that snapd only grants through browser-support with
+    # allow-sandbox: true, and the default store rules refuse that connection.
+    # Trade-off: the web content then runs in an unsandboxed renderer, and snap
+    # confinement is the only wall around it. See README and LEARNING_LOG.md.
+    command: sophion/sophion --no-sandbox
+
+    # The GNOME extension supplies the desktop plumbing: it adds the desktop,
+    # desktop-legacy, opengl, wayland, x11 and gsettings plugs, the GTK3 libraries and
+    # themes from the gnome-46-2404 platform snap, Mesa graphics from mesa-2404,
+    # and a launcher that sets up the environment (including GTK_USE_PORTAL=1).
+    extensions: [gnome]
+
+    # Interfaces (permissions) this app asks for. NOTE: there is deliberately no
+    # "network" plug. Sophion needs no internet, and leaving it out proves that.
+    # If something breaks without it, that is a runtime dependency Phase 0 missed.
+    plugs:
+      # Read and write non-hidden files in the user's home folder, so PDFs and text
+      # files in ~/Documents can be opened. Connected automatically on install.
+      - home
+      # Read and write files on USB drives and other removable media. Never connected
+      # automatically: run `sudo snap connect sophion:removable-media`.
+      - removable-media
+      # What Chromium needs from the system: its /dev/shm shared-memory files,
+      # raising the OOM score of its child processes, its singleton socket, and
+      # RealtimeKit. NOT the same as allow-sandbox (see the note on command above).
+      - browser-support
+
+    # Environment variables set for this app.
+    environment:
+      # Chromium writes temporary files under TMPDIR. Pointing it at the per-user
+      # runtime dir (as Canonical's own Electron example does) keeps it somewhere the
+      # confined app may write.
+      TMPDIR: $XDG_RUNTIME_DIR
+
+# How to build the snap. Each part is built, then its output is merged into the snap.
+parts:
+  # One part: build the web app and wrap it in Electron.
+  sophion:
+    # "nil" does nothing by itself; override-build below does all the work.
+    plugin: nil
+
+    # Where the sources come from: "." means this project folder. NOTE: craft-parts
+    # copies the WHOLE folder, including node_modules/ and out/. Build from a clean
+    # checkout, or delete those first, or the copy is slow and may carry stale files.
+    source: .
+
+    # Tools installed into the build environment from the Snap Store: Node 22
+    # (Electron 45 needs Node >= 22.12). npm comes with it.
+    build-snaps:
+      - node/22/stable
+
+    # Ubuntu packages needed at RUNTIME, downloaded from the archive and put in the
+    # snap. These three are what Electron links against that neither the base nor
+    # the GNOME platform snap is expected to provide. This list is a PREDICTION
+    # taken from `ldd` on the Electron binary; a missing library shows up at first
+    # launch as "error while loading shared libraries: lib....so".
+    stage-packages:
+      - libnss3
+      - libnspr4
+      - libasound2t64
+
+    # The build script. Runs inside the build environment, in the part's build dir.
+    override-build: |
+      set -eu
+
+      # Install exactly what package-lock.json says. Fails if the lockfile is out of
+      # date, which is the point: the build must be reproducible.
+      npm ci
+
+      # Build the web app into dist/.
+      npm run build
+
+      # Snap arch name -> Electron arch name (amd64 -> x64, arm64 -> arm64).
+      case "$CRAFT_ARCH_BUILD_FOR" in
+        amd64) ELECTRON_ARCH=x64 ;;
+        arm64) ELECTRON_ARCH=arm64 ;;
+        *) echo "Unsupported architecture: $CRAFT_ARCH_BUILD_FOR" >&2; exit 1 ;;
+      esac
+
+      # Wrap dist/ in the Electron runtime. This DOWNLOADS the Electron binary from
+      # GitHub at build time (checksum-verified), so the build needs network access.
+      node scripts/package.mjs --platform=linux --arch="$ELECTRON_ARCH" --out=electron-out
+
+      # Install into the snap as <snap>/sophion/ (the path used by `command` above).
+      cp -a "electron-out/sophion-linux-$ELECTRON_ARCH" "$CRAFT_PART_INSTALL/sophion"
+
+    # Files to leave out of the final snap ("-" means exclude). chrome-sandbox is
+    # Chromium's setuid helper; it is unusable here (see --no-sandbox) and a
+    # setuid binary does not belong in a strict snap. Canonical's own Electron
+    # example excludes it the same way.
+    prime:
+      - -sophion/chrome-sandbox

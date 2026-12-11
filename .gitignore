@@ -29,3 +29,10 @@ dist-ssr
 
 # Packaging output
 out/
+
+# Snapcraft / snap build output
+*.snap
+parts/
+stage/
+prime/
+electron-out/
