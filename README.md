@@ -64,7 +64,7 @@ Build from a **clean checkout**. The build copies the whole project folder, so a
 ```bash
 git clone https://github.com/kensstark/sophion-reader.git sophion-build
 cd sophion-build
-snapcraft
+snapcraft pack
 ```
 
 The build downloads the Electron binary from GitHub, so it needs network access (the finished snap does not).
