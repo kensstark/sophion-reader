@@ -1,8 +1,11 @@
 import * as pdfjsLib from 'pdfjs-dist';
 
-// Set the worker source to a stable CDN location that supports ES modules (mjs).
-// We use unpkg to ensure we get the file structure that matches the version.
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+// The pdf.js worker is bundled with the app. `?url` makes Vite copy the file into
+// dist/assets and hand us its local URL, so no network is needed (it used to come
+// from unpkg.com). The version always matches the pinned pdfjs-dist in package.json.
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export const extractTextFromPdf = async (file: File): Promise<string> => {
   try {

@@ -1,0 +1,48 @@
+/* Fonts: self-hosted through npm (@fontsource) so they ship inside the app
+   instead of being fetched from fonts.googleapis.com at runtime. */
+@import '@fontsource/inter/latin-300.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-ext-300.css';
+@import '@fontsource/inter/latin-ext-400.css';
+@import '@fontsource/inter/latin-ext-500.css';
+@import '@fontsource/inter/latin-ext-600.css';
+@import '@fontsource/merriweather/latin-400.css';
+@import '@fontsource/merriweather/latin-700.css';
+@import '@fontsource/merriweather/latin-ext-400.css';
+@import '@fontsource/merriweather/latin-ext-700.css';
+
+/* Tailwind v4, built by Vite at build time (replaces the cdn.tailwindcss.com script). */
+@import 'tailwindcss';
+
+/* Theme: this is the old inline `tailwind.config = { theme: { extend } }`. */
+@theme {
+  --font-serif: 'Merriweather', serif;
+  --font-sans: 'Inter', sans-serif;
+
+  --color-reader-bg: #0a0a0a;
+  --color-reader-text: #e5e5e5;
+  --color-reader-highlight: #ef4444;
+  --color-reader-ui: #262626;
+}
+
+body {
+  background-color: #050505;
+  color: #e5e5e5;
+}
+
+/* Custom scrollbar for dark theme */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #444;
+}

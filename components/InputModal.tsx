@@ -53,7 +53,7 @@ export const InputModal: React.FC<InputModalProps> = ({ isOpen, onClose, onLoadT
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
       <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl">
         <div className="flex items-center justify-between p-6 border-b border-neutral-800">
           <h2 className="text-xl font-semibold text-white">Load Content</h2>
