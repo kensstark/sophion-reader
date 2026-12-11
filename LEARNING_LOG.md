@@ -1,7 +1,7 @@
 # Sophion → snap: learning log
 
 Written in first person, for the Canonical application. Exact error messages are quoted where there were any.
-Status: **Phase 0 done. Phases 1–3 not started.**
+Status: **Phases 0 and 1 done in code. Still to do: I run the Mac check for Phase 1. Phases 2–3 not started.**
 
 | Phase | What I tried | What broke (exact error) | What it meant | The fix | Time spent |
 |---|---|---|---|---|---|
@@ -11,6 +11,18 @@ Status: **Phase 0 done. Phases 1–3 not started.**
 | 0 | Self-hosted Inter and Merriweather with `@fontsource`. | No error. The fontsource CSS declares both `woff2` and `woff` for every face, so Vite copied both into `dist/`. | Chromium (and so Electron) only needs `woff2`. The `woff` files are dead weight, 563 kB of 2.9 MB total in `dist/`. | Kept it for now (small next to the Chromium runtime). Only bundled the weights and the `latin` / `latin-ext` subsets the code uses. | not tracked |
 | 0 | Moved the pdf.js worker from `unpkg.com` to a bundled file with `import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'`. | No error. | The worker was a runtime download hidden in a string template, which is why it was easy to miss. | Vite copies the worker into `dist/assets/` and gives the code its local URL. Version stays pinned at `pdfjs-dist@4.8.69`. | not tracked |
 | 0 | Checked the result offline: served `dist/`, blocked every request that was not to `localhost` in Chromium (Playwright), and imported a one-page PDF. | No error. 0 blocked requests, 0 console errors, both font families loaded from local files, and the PDF import went from 36 words (default text) to the 14 words in my test PDF. | That is the check the brief asks for in place of turning Wi-Fi off. It proves the page makes no outside request. It does *not* yet prove the app works from a `file://` URL inside Electron. That is Phase 1. | Nothing to fix. | not tracked |
+| 1 | `npm install --save-dev --save-exact electron@45.7.0`, then looked for the Electron binary. | No error, but `node_modules/electron/dist` did not exist and the install took under a second. | Electron 45's npm package has no `postinstall` script any more (`package.json` only exposes an `install-electron` bin). The ~100 MB binary downloads the first time you run Electron, not at `npm install`. So the first `npm run desktop` on my Mac will pause to download the darwin-arm64 build. | Nothing to fix. Ran `node node_modules/electron/install.js` once to fetch it here. | not tracked |
+| 1 | Wrote `electron/main.cjs`: one window, `loadFile('dist/index.html')`, `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, no preload, new windows denied, navigation away denied, camera/mic/etc. denied, and all `http(s)`/`ws(s)` requests cancelled. Added `desktop` and `package` npm scripts and `scripts/package.mjs` (uses `@electron/packager`). | No error. My worry was that the pdf.js worker, a module worker, would not load from a `file://` page, which is a known problem in plain Chrome. It does load in Electron, both from the plain `dist/` folder and from inside `app.asar`. | I checked this by launching the real window under a virtual display and driving it with Playwright: URL is `file://…`, `require` and `process` are `undefined` in the page, `fetch('https://example.com')` is refused, `window.open` is denied, fonts are local, and importing a PDF gives the right word count. The same checks pass on the packaged binary. | Nothing to fix. | not tracked |
+| 1 | Packaged for linux-x64 with `node scripts/package.mjs --platform=linux --arch=x64` and measured it. | No error. The whole package is **278 MB** on disk. `app.asar`, which is Sophion itself, is **2.99 MB** (7 files). The Electron binary (`sophion`) is **225 MB**. | About 99% of the package is Chromium and Node, there to show a reader that is a few hundred kB of real code. That is the Electron trade-off the brief wanted me to record. The snap will compress this (squashfs), so the real number comes in Phase 2. | Moved React, Tailwind, pdf.js and the fonts to `devDependencies`: Vite inlines them into `dist/`, so the app has no runtime `node_modules` and the native `canvas` module never ships. A packager `ignore` function keeps only `dist/`, `electron/` and `package.json` in the app. | not tracked |
+
+## Things I decided or noticed in Phase 1 (not failures)
+
+- **Electron pinned to `45.7.0`** (exact, no caret) and `@electron/packager` is `^20.3.1`. `npm ci --dry-run` and `npm run typecheck` both pass.
+- **Two different "sandboxes".** `sandbox: true` in `main.cjs` is Electron's renderer sandbox: it limits what the web page can do. The `--no-sandbox` flag from the brief's `snapcraft.yaml` is about Chromium's own process sandbox. They are separate, and the brief wants me to explain the second one in Phase 2. I need to look it up, not assume.
+- **Chromium phones out on its own.** While the test ran in this container, the network proxy reported Chromium trying to reach `redirector.gvt1.com` (a Google host) in the background. My request filter only covers requests made by the web page, so it did not catch this. I did not investigate further. In Phase 3 the snap has no `network` plug, so if AppArmor or the kernel blocks this, I should see it as a denial, and that would be a real finding for question 2.
+- **The menu bar.** I kept Electron's default menu (`autoHideMenuBar` only hides it). Removing it entirely breaks Cmd+C / Cmd+V on macOS, and the app has a paste box.
+- **Not done:** no app icon yet (Phase 2 needs one for the app grid), and no signing or macOS notarisation. The packaged macOS app is only for local testing, not for sharing.
+- **The Mac check is mine to run.** Commands are in the README section I will write in Phase 2, and in the hand-off message: `npm install`, `npm run desktop`, then turn Wi-Fi off and import a PDF.
 
 ## Things I decided or noticed in Phase 0 (not failures)
 
@@ -20,7 +32,7 @@ Status: **Phase 0 done. Phases 1–3 not started.**
 - **Aside, not fixed:** the import modal says "Maximum file size: 10MB" but nothing enforces it.
 - **Version and licence:** `0.1.0`, MIT. The copyright line uses the GitHub handle `kensstark`, which is what the git history shows. Change it if you want your full name there.
 - **Branch:** the brief asks for a branch called `snap`. This session was set up to commit and push only to `claude/lucid-gates-pb3hqm`, so the work is there.
-- `pdfjs-dist` has an optional dependency on `canvas`, a native Node module (`prebuild-install` is what printed the deprecation warning during `npm install`). The browser never uses it. Worth keeping out of the packaged app in Phase 1.
+- `pdfjs-dist` has an optional dependency on `canvas`, a native Node module (`prebuild-install` is what printed the deprecation warning during `npm install`). The browser never uses it. Phase 1 resolved this: it is only in `devDependencies` now and the packaged app contains no `node_modules`.
 
 ## Questions to answer at the end
 
