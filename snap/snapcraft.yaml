@@ -1,8 +1,10 @@
 # Sophion as a strictly confined snap (Route A: written by hand).
 # Keys were checked against the Snapcraft docs (project file reference, GNOME
 # extension reference, "Craft an Electron app") and the snapd source for the
-# browser-support interface. The build itself has NOT been run yet: see
-# LEARNING_LOG.md for what is verified and what is still a prediction.
+# browser-support interface. Status: builds (`sudo snapcraft pack --destructive-mode`
+# on an arm64 Ubuntu 24.04 VM) and installs. NOT yet verified: that the app starts,
+# and every desktop check. See LEARNING_LOG.md for what is verified and what is
+# still a prediction.
 
 # The snap's name: what `snap install` and `snap run` use. Must be unique in the store.
 name: sophion
